@@ -1,5 +1,6 @@
 import tkinter as tk
 import threading
+from tkinter import font
 from datetime import datetime
 from llama_cpp import Llama
 
@@ -42,14 +43,50 @@ def send_message():
     )
 
 
+# This function will run the send_message function in a separate thread to avoid blocking the GUI
+def send_message_threaded():
+    # Run the send_message function in a separate thread to avoid blocking the GUI
+    threading.Thread(target=send_message).start()
+
+
 # This function will be create a conversation bubble with rounded corners in the chat window
 def create_bubble_message(message, is_user=True, timestamp=None):
     bubble_frame = tk.Frame(
-        scrollable_frame, highlightbackground="#003B00", highlightthickness=1
+        scrollable_frame, highlightbackground="#003B00", highlightthickness=0
     )
 
     # Set the bubble color based on whether the message is from the user or the AI
     bubble_color = "#39FF14" if not is_user else "#008f11"
+    font_style = font.Font(family="Courier", size=10)
+    max_width = 40  # Maximum number of characters per line
+
+    lines = []
+    words = message.split()
+    current_line = ""
+
+    # Split the message into lines based on the maximum width
+    for word in words:
+        if (
+            len(current_line) + len(word) + 1 <= max_width
+        ):  # max_width is the maximum number of characters per line
+            current_line += word + " "
+        else:
+            if current_line:
+                lines.append(current_line.strip())
+            current_line = word + " "
+
+    if current_line:
+        lines.append(current_line.strip())
+
+    # Get the dimensions of the text to determine the size of the bubble
+    line_height = font_style.metrics("linespace")
+    text_height = len(lines) * line_height
+    text_width = max([font_style.measure(line) for line in lines]) if lines else 0
+
+    # Add padding to the bubble dimensions
+    padding = 20
+    bubble_width = max(text_width + padding, 100)
+    bubble_height = max(text_height + 25, 50)
 
     # Sets the alignment of the bubble based on whether the message is from the user or the AI
     if is_user:
@@ -63,8 +100,8 @@ def create_bubble_message(message, is_user=True, timestamp=None):
 
     bubble_canvas = tk.Canvas(
         bubble_frame,
-        width=300,
-        height=70,
+        width=bubble_width,
+        height=bubble_height,
         bg=scrollable_frame.cget("bg"),
         highlightthickness=0,
         relief="flat",
@@ -72,62 +109,56 @@ def create_bubble_message(message, is_user=True, timestamp=None):
     )
     bubble_canvas.pack(side="right" if is_user else "left", padx=(5, 0))
 
-    # Draw the rounded rectangle for the bubble
-    bubble_canvas.create_arc(
-        (5, 5, 25, 25),
-        start=90,
-        extent=90,
-        fill=scrollable_frame.cget("bg"),
-        outline=bubble_color,
-    )
-    bubble_canvas.create_arc(
-        (275, 5, 295, 25),
-        start=0,
-        extent=90,
-        fill=scrollable_frame.cget("bg"),
-        outline=bubble_color,
-    )
-    bubble_canvas.create_arc(
-        (5, 45, 25, 65),
-        start=180,
-        extent=90,
-        fill=scrollable_frame.cget("bg"),
-        outline=bubble_color,
-    )
-    bubble_canvas.create_arc(
-        (275, 45, 295, 65),
-        start=270,
-        extent=90,
-        fill=scrollable_frame.cget("bg"),
-        outline=bubble_color,
-    )
+    # Draw rectangle for the bubble
     bubble_canvas.create_rectangle(
-        (15, 5, 285, 65), fill=scrollable_frame.cget("bg"), outline=bubble_color
-    )
-    bubble_canvas.create_rectangle(
-        (5, 15, 295, 55), fill=scrollable_frame.cget("bg"), outline=bubble_color
+        (0, 0, bubble_width, bubble_height),
+        fill=scrollable_frame.cget("bg"),
+        outline=bubble_color,
     )
 
     # Add the message text to the bubble
-    bubble_canvas.create_text(
-        285,
-        30,
-        text=message,
-        fill=bubble_color,
-        font=("Courier", 11),
-        anchor="e" if is_user else "w",
-    )
-
-    # Add the timestamp to the bubble if provided
-    if timestamp:
+    if is_user:
         bubble_canvas.create_text(
-            285,
-            55,
-            text=timestamp,
+            bubble_width - 10,
+            10,
+            text=message,
             fill=bubble_color,
-            font=("Courier", 8),
-            anchor="e" if is_user else "w",
+            font=font_style,
+            anchor="e",
         )
+
+        # Add the timestamp to the bubble if provided
+        if timestamp:
+            bubble_canvas.create_text(
+                bubble_width - 10,
+                bubble_height - 5,
+                text=timestamp,
+                fill=bubble_color,
+                font=("Courier", 8),
+                anchor="e",
+            )
+    else:
+        bubble_canvas.create_text(
+            15,
+            15,
+            text=message,
+            fill=bubble_color,
+            font=font_style,
+            width=bubble_width
+            - 20,  # Set the width of the text to fit within the bubble
+            anchor="w",
+        )
+
+        # Add the timestamp to the bubble if provided
+        if timestamp:
+            bubble_canvas.create_text(
+                15,
+                bubble_height - 10,
+                text=timestamp,
+                fill=bubble_color,
+                font=("Courier", 8),
+                anchor="w",
+            )
 
 
 # Close the application when the exit button is clicked
@@ -209,16 +240,18 @@ user_input = tk.Entry(
 user_input.grid(row=1, column=0, padx=(10, 5), pady=10, sticky="ew")
 
 # send_button = tk.Button(root, text="Send", command=send_message)
-send_button = tk.Button(root, text="Send", command=send_message)
+send_button = tk.Button(root, text="Send", command=send_message_threaded)
 send_button.grid(row=1, column=1, padx=5, pady=10, sticky="ew")
 
 # Button for exiting the application
 exit_button = tk.Button(root, text="Exit", command=exit_application)
 exit_button.grid(row=1, column=2, padx=(5, 10), pady=10, sticky="ew")
 
+# Bind Enter key to send message
+root.bind("<Return>", lambda event: send_message_threaded())
 root.protocol("WM_DELETE_WINDOW", exit_application)  # Handle window close event
 root.mainloop()
 
 print("Cleaning up resources... and exiting")
-# del llm
+del llm
 print("Clean up is complete")
