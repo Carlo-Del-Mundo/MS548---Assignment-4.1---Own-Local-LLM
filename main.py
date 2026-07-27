@@ -1,8 +1,45 @@
 import tkinter as tk
+import threading
 from datetime import datetime
+from llama_cpp import Llama
+
+
+# Initialize the Llama model
+llm = Llama(
+    model_path="Dolphin3.0-Llama3.1-8B_Q5_K_M.gguf",
+    n_ctx=2048,
+    n_threads=6,
+    verbose=True,
+)
 
 
 ### Functions ###
+
+
+def send_message():
+    user_message = user_input.get()
+    if user_message.strip() == "":
+        return  # Ignore empty messages
+
+    # Get the current timestamp
+    timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+    # Create a bubble for the user's message
+    create_bubble_message(user_message, is_user=True, timestamp=timestamp)
+
+    # Clear the input field
+    user_input.delete(0, tk.END)
+
+    # Prepare the prompt for the AI model and its personality
+    template_with_prompt = f"<|im_start|>system Your AI personality should respond in the style of morpheus of the matrix as a helpful AI assistant.<|im_end|><|im_start|>user {user_message}<|im_end|> <|im_start|>assistant "
+
+    # This calls the Llama model to get a response
+    response = llm(template_with_prompt, max_tokens=1024, stop=["User: "], echo=False)
+
+    # Create a bubble for the AI's response
+    create_bubble_message(
+        response["choices"][0]["text"], is_user=False, timestamp=timestamp
+    )
 
 
 # This function will be create a conversation bubble with rounded corners in the chat window
@@ -172,7 +209,7 @@ user_input = tk.Entry(
 user_input.grid(row=1, column=0, padx=(10, 5), pady=10, sticky="ew")
 
 # send_button = tk.Button(root, text="Send", command=send_message)
-send_button = tk.Button(root, text="Send")
+send_button = tk.Button(root, text="Send", command=send_message)
 send_button.grid(row=1, column=1, padx=5, pady=10, sticky="ew")
 
 # Button for exiting the application
