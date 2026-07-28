@@ -17,6 +17,7 @@ llm = Llama(
 ### Functions ###
 
 
+# This function will send the user input message to the AI and
 def send_message():
     user_message = user_input.get()
     if user_message.strip() == "":
@@ -38,8 +39,10 @@ def send_message():
 
     # This calls the Llama model to get a response
     response = llm(template_with_prompt, max_tokens=1024, stop=["User: "], echo=False)
+    # This extracts the message from AI's response
     message = response["choices"][0]["text"].strip()
     # print(message)                                        # used for debugging
+
     # Create a bubble for the AI's response
     create_bubble_message(scrollable_frame, message, is_user=False, timestamp=timestamp)
 
