@@ -26,7 +26,9 @@ def send_message():
     timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
     # Create a bubble for the user's message
-    create_bubble_message(user_message, is_user=True, timestamp=timestamp)
+    create_bubble_message(
+        scrollable_frame, user_message, is_user=True, timestamp=timestamp
+    )
 
     # Clear the input field
     user_input.delete(0, tk.END)
@@ -36,11 +38,10 @@ def send_message():
 
     # This calls the Llama model to get a response
     response = llm(template_with_prompt, max_tokens=1024, stop=["User: "], echo=False)
-
+    message = response["choices"][0]["text"].strip()
+    # print(message)                                        # used for debugging
     # Create a bubble for the AI's response
-    create_bubble_message(
-        response["choices"][0]["text"], is_user=False, timestamp=timestamp
-    )
+    create_bubble_message(scrollable_frame, message, is_user=False, timestamp=timestamp)
 
 
 # This function will run the send_message function in a separate thread to avoid blocking the GUI
@@ -49,116 +50,119 @@ def send_message_threaded():
     threading.Thread(target=send_message).start()
 
 
-# This function will be create a conversation bubble with rounded corners in the chat window
-def create_bubble_message(message, is_user=True, timestamp=None):
-    bubble_frame = tk.Frame(
-        scrollable_frame, highlightbackground="#003B00", highlightthickness=0
-    )
+# This function will be create a conversation bubble using labels
+def create_bubble_message(parent, message, is_user, timestamp):
+    bubble_frame = tk.Frame(parent, bg=parent.cget("bg"), highlightthickness=1)
 
-    # Set the bubble color based on whether the message is from the user or the AI
-    bubble_color = "#39FF14" if not is_user else "#008f11"
-    font_style = font.Font(family="Courier", size=10)
-    max_width = 40  # Maximum number of characters per line
+    # Calculate text dimensions using tkinter Font
+    text_font = font.Font(family="Courier", size=11)
+    max_width = 35  # characters per line
 
-    lines = []
-    words = message.split()
-    current_line = ""
-
-    # Split the message into lines based on the maximum width
-    for word in words:
-        if (
-            len(current_line) + len(word) + 1 <= max_width
-        ):  # max_width is the maximum number of characters per line
+    lines = []  # List to hold the lines of text
+    words = message.split()  # Split text into lines based on max width
+    current_line = ""  # This is where we will store the current_line of text being built -> Max width is 35 characters per line
+    for word in words:  # iterate through each word in the message
+        if len(current_line) + len(word) + 1 <= max_width:
             current_line += word + " "
         else:
             if current_line:
                 lines.append(current_line.strip())
-            current_line = word + " "
-
+            current_line = word + " "  # reset the current_line to the new word
     if current_line:
         lines.append(current_line.strip())
+        # print(lines)                          # used for debugging
 
-    # Get the dimensions of the text to determine the size of the bubble
-    line_height = font_style.metrics("linespace")
-    text_height = len(lines) * line_height
-    text_width = max([font_style.measure(line) for line in lines]) if lines else 0
+    # Measure actual text dimensions
+    # line_height = text_font.metrics("linespace")          # For future use if needed
+    # text_height = len(lines) * line_height                # For future use if needed
+    text_width = max([text_font.measure(line) for line in lines]) if lines else 0
 
-    # Add padding to the bubble dimensions
     padding = 20
     bubble_width = max(text_width + padding, 100)
-    bubble_height = max(text_height + 25, 50)
+    # bubble_height = max(text_height + 25, 50)             # For future use if needed
 
-    # Sets the alignment of the bubble based on whether the message is from the user or the AI
-    if is_user:
-        bubble_frame.pack(fill="x", padx=10, pady=8, anchor="e")
-        spacer = tk.Frame(bubble_frame, bg=scrollable_frame.cget("bg"))
+    if is_user:  # User input bubble - right aligned using Labels
+        bubble_frame.pack(
+            fill="x", padx=10, pady=8, anchor="e"
+        )  # Frame for the bubble, right aligned
+        spacer = tk.Frame(
+            bubble_frame, bg=parent.cget("bg")
+        )  # Create a spacer frame to push the bubble to the right
         spacer.pack(side="left", fill="both", expand=True)
-    else:
-        bubble_frame.pack(fill="x", padx=10, pady=8, anchor="w")
-        spacer = tk.Frame(bubble_frame, bg=scrollable_frame.cget("bg"))
-        spacer.pack(side="right", fill="both", expand=True)
 
-    bubble_canvas = tk.Canvas(
-        bubble_frame,
-        width=bubble_width,
-        height=bubble_height,
-        bg=scrollable_frame.cget("bg"),
-        highlightthickness=0,
-        relief="flat",
-        bd=0,
-    )
-    bubble_canvas.pack(side="right" if is_user else "left", padx=(5, 0))
+        # Container to hold text and timestamp
+        container = tk.Frame(
+            bubble_frame,
+            bg=parent.cget("bg"),
+            highlightthickness=1,
+            highlightbackground="#008f11",
+        )  # Container frame to hold the text and timestamp
+        container.pack(side="right", padx=(5, 0))
 
-    # Draw rectangle for the bubble
-    bubble_canvas.create_rectangle(
-        (0, 0, bubble_width, bubble_height),
-        fill=scrollable_frame.cget("bg"),
-        outline=bubble_color,
-    )
-
-    # Add the message text to the bubble
-    if is_user:
-        bubble_canvas.create_text(
-            bubble_width - 10,
-            10,
+        # This is the label for the message for the user's message bubble
+        text_label = tk.Label(
+            container,
             text=message,
-            fill=bubble_color,
-            font=font_style,
+            bg=parent.cget("bg"),
+            fg="#008f11",
+            font=text_font,
+            justify="left",
+            wraplength=bubble_width - 20,
+            padx=10,
+            pady=8,
+        )
+        text_label.pack(side="top", anchor="e")
+
+        # This is the label for the timestamp
+        ts_label = tk.Label(
+            container,
+            text=timestamp,
+            bg=parent.cget("bg"),
+            fg="#008f11",
+            font=("Courier", 8),
             anchor="e",
         )
-
-        # Add the timestamp to the bubble if provided
-        if timestamp:
-            bubble_canvas.create_text(
-                bubble_width - 10,
-                bubble_height - 5,
-                text=timestamp,
-                fill=bubble_color,
-                font=("Courier", 8),
-                anchor="e",
-            )
+        ts_label.pack(side="bottom", anchor="e", padx=6, pady=(0, 6))
     else:
-        bubble_canvas.create_text(
-            15,
-            15,
+        # AI's response bubble - left aligned using Labels
+        bubble_frame.pack(fill="x", padx=10, pady=8, anchor="w")
+
+        # Container to hold text and timestamp
+        container = tk.Frame(
+            bubble_frame,
+            bg=parent.cget("bg"),
+            highlightthickness=1,
+            highlightbackground="#39FF14",
+        )
+        container.pack(side="left", padx=(0, 5))
+
+        # Text label (wrapped)
+        text_label = tk.Label(
+            container,
             text=message,
-            fill=bubble_color,
-            font=font_style,
-            width=bubble_width
-            - 20,  # Set the width of the text to fit within the bubble
+            bg=parent.cget("bg"),
+            fg="#39FF14",
+            font=text_font,
+            justify="left",
+            wraplength=bubble_width - 20,
+            padx=10,
+            pady=8,
+        )
+        text_label.pack(side="top", anchor="w")
+
+        # Timestamp label
+        ts_label = tk.Label(
+            container,
+            text=timestamp,
+            bg=parent.cget("bg"),
+            fg="#39FF14",
+            font=("Courier", 8),
             anchor="w",
         )
+        ts_label.pack(side="bottom", anchor="w", padx=6, pady=(0, 6))
 
-        # Add the timestamp to the bubble if provided
-        if timestamp:
-            bubble_canvas.create_text(
-                15,
-                bubble_height - 10,
-                text=timestamp,
-                fill=bubble_color,
-                font=("Courier", 8),
-                anchor="w",
-            )
+        spacer = tk.Frame(bubble_frame, bg=parent.cget("bg"))
+        spacer.pack(side="left", fill="both", expand=True)
 
 
 # Close the application when the exit button is clicked
